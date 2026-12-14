@@ -163,6 +163,11 @@ export default function PlayerBar() {
               <span className="truncate">
                 {currentTrack ? currentTrack.title : 'No track selected'}
               </span>
+              {currentTrack?.streamType === 'preview' && (
+                <span className="shrink-0 px-1.5 py-0.5 rounded text-[9px] font-semibold bg-purple-500/20 text-purple-300 border border-purple-500/30">
+                  30s Preview
+                </span>
+              )}
               {playbackError && (
                 <AlertCircle
                   className="w-4 h-4 text-rose-400 shrink-0"

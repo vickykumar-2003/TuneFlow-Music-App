@@ -1,5 +1,7 @@
 import {
   discoverSongs,
+  getCategories,
+  getHomeCollections,
   getProviderStatuses,
   getSongById,
   searchSongs,
@@ -8,18 +10,59 @@ import {
 
 export async function getSongs(req, res, next) {
   try {
-    const { section = 'trending', genre = '', page = 1, limit = 12 } = req.query;
-    const data = await discoverSongs({ section, genre, page, limit });
+    const {
+      section = 'trending',
+      genre = '',
+      category = '',
+      language = '',
+      page = 1,
+      limit = 12,
+    } = req.query;
+    const data = await discoverSongs({
+      section,
+      genre,
+      category,
+      language,
+      page,
+      limit,
+    });
     res.json(data);
   } catch (err) {
     next(err);
   }
 }
 
+export async function getHomeFeed(_req, res, next) {
+  try {
+    const data = await getHomeCollections();
+    res.json(data);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export function listCategories(_req, res) {
+  res.json({ categories: getCategories() });
+}
+
 export async function searchCatalog(req, res, next) {
   try {
-    const { q = '', genre = '', page = 1, limit = 16 } = req.query;
-    const data = await searchSongs({ query: q, genre, page, limit });
+    const {
+      q = '',
+      genre = '',
+      category = '',
+      language = '',
+      page = 1,
+      limit = 16,
+    } = req.query;
+    const data = await searchSongs({
+      query: q,
+      genre,
+      category,
+      language,
+      page,
+      limit,
+    });
     res.json(data);
   } catch (err) {
     next(err);

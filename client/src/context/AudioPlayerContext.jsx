@@ -114,9 +114,8 @@ export function AudioPlayerProvider({ children }) {
       const track = nextQueue[nextIndex];
       if (!audio || !track) return;
 
-      if (!track.audioUrl) {
-        const msg = `"${track.title}" does not have a playable audio URL.`;
-        setPlaybackError(msg);
+      if (!track.audioUrl || track.isPlayable === false) {
+        const msg = `"${track.title}" is metadata-only (${track.source || 'Catalog'}) and has no authorized audio stream.`;
         showToast(msg, 'info');
         return;
       }
@@ -144,13 +143,25 @@ export function AudioPlayerProvider({ children }) {
   const playTrack = useCallback(
     (track, trackList = null) => {
       if (!track) return;
+      if (!track.audioUrl || track.isPlayable === false) {
+        showToast(
+          `"${track.title}" is metadata-only (${track.source || 'Catalog'}) — no authorized audio stream is available.`,
+          'info'
+        );
+        return;
+      }
+
       if (Array.isArray(trackList) && trackList.length > 0) {
-        const foundIndex = trackList.findIndex(
+        const playableList = trackList.filter(
+          (item) => Boolean(item?.audioUrl && item.isPlayable !== false)
+        );
+        const foundIndex = playableList.findIndex(
           (item) => (item.id || item._id) === (track.id || track._id)
         );
+        const finalQueue = foundIndex >= 0 ? playableList : [track, ...playableList];
         const startIndex = foundIndex >= 0 ? foundIndex : 0;
-        setQueue(trackList);
-        loadAndPlayIndex(trackList, startIndex, true);
+        setQueue(finalQueue);
+        loadAndPlayIndex(finalQueue, startIndex, true);
         return;
       }
 

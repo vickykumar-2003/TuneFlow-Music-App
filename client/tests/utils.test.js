@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { formatDuration, getTimeGreeting } from '../src/utils/formatTime.js';
-import { GENRES } from '../src/utils/genres.js';
+import { GENRES, LANGUAGES } from '../src/utils/genres.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -21,13 +21,26 @@ test('getTimeGreeting returns a valid greeting string', () => {
   assert.ok(['Good morning', 'Good afternoon', 'Good evening'].includes(greeting));
 });
 
-test('GENRES provides non-empty genre categories with gradients', () => {
-  assert.ok(GENRES.length >= 6);
-  for (const genre of GENRES) {
-    assert.ok(genre.id);
-    assert.ok(genre.name);
-    assert.ok(genre.gradient);
+test('GENRES provides all 10 TuneFlow categories and LANGUAGES filters', () => {
+  assert.equal(GENRES.length, 10);
+  const names = GENRES.map((g) => g.name);
+  for (const required of [
+    'Hindi Songs',
+    'Punjabi Songs',
+    'Bhojpuri Songs',
+    'Bollywood Songs',
+    'Romantic Songs',
+    'Sad Songs',
+    'Old Classics',
+    'Trending Songs',
+    'Party Songs',
+    'Devotional Songs',
+  ]) {
+    assert.ok(names.includes(required), `Missing category: ${required}`);
   }
+  assert.ok(LANGUAGES.some((l) => l.id === 'Hindi'));
+  assert.ok(LANGUAGES.some((l) => l.id === 'Punjabi'));
+  assert.ok(LANGUAGES.some((l) => l.id === 'Bhojpuri'));
 });
 
 test('Service Worker enforces strict bypass for private APIs and audio streams', () => {

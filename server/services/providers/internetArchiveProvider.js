@@ -1,5 +1,11 @@
 import axios from 'axios';
 import { normalizeTrack } from './providerBase.js';
+import { findCategoryConfig, findLanguageConfig } from './categoryConfig.js';
+import {
+  extractReleaseYear,
+  matchesYearFilter,
+  parseSearchInput,
+} from './searchQueryParser.js';
 
 const IA_SEARCH_URL = 'https://archive.org/advancedsearch.php';
 const IA_META_URL = 'https://archive.org/metadata';
@@ -16,19 +22,40 @@ function sanitizeLuceneTerm(input) {
     .trim();
 }
 
-function buildLegalQuery({ query = '', genre = '' }) {
+function buildLegalQuery({
+  query = '',
+  genre = '',
+  category = '',
+  language = '',
+  parsed = null,
+}) {
   const legalScope =
     'mediatype:audio AND (licenseurl:*creativecommons.org* OR licenseurl:*publicdomain* OR collection:netlabels OR collection:opensource_audio)';
 
+  const p = parsed || parseSearchInput({ query, category, genre, language });
+  const catCfg = findCategoryConfig(p.category || category || genre);
+  const langCfg = findLanguageConfig(p.language || language);
+
   const terms = [];
-  const safeQuery = sanitizeLuceneTerm(query);
+  const safeQuery = sanitizeLuceneTerm(p.cleanQuery);
   if (safeQuery) {
     terms.push(`(title:(${safeQuery}) OR creator:(${safeQuery}) OR subject:(${safeQuery}))`);
   }
 
-  const safeGenre = sanitizeLuceneTerm(genre);
-  if (safeGenre && safeGenre.toLowerCase() !== 'all') {
-    terms.push(`(subject:(${safeGenre}) OR title:(${safeGenre}))`);
+  const categoryTerm = sanitizeLuceneTerm(!safeQuery ? catCfg?.query || genre : '');
+  if (categoryTerm && categoryTerm.toLowerCase() !== 'all') {
+    terms.push(`(subject:(${categoryTerm}) OR title:(${categoryTerm}))`);
+  }
+
+  const langTerm = sanitizeLuceneTerm(!safeQuery ? langCfg?.query || language : '');
+  if (langTerm && langTerm.toLowerCase() !== 'all') {
+    terms.push(`(subject:(${langTerm}) OR title:(${langTerm}) OR language:(${langTerm}))`);
+  }
+
+  if (p.year) {
+    terms.push(`year:${p.year}`);
+  } else if (p.yearRange) {
+    terms.push(`year:[${p.yearRange.from} TO ${p.yearRange.to}]`);
   }
 
   return terms.length > 0 ? `${legalScope} AND ${terms.join(' AND ')}` : legalScope;
@@ -70,7 +97,12 @@ function pickPlayableMp3File(files = []) {
   );
 }
 
-async function resolveItemTracks(identifier, fallbackDoc = {}, maxTracksPerItem = 2) {
+async function resolveItemTracks(
+  identifier,
+  fallbackDoc = {},
+  maxTracksPerItem = 2,
+  fallbackLanguage = null
+) {
   const { data } = await axios.get(`${IA_META_URL}/${encodeURIComponent(identifier)}`, {
     timeout: REQUEST_TIMEOUT,
   });
@@ -120,6 +152,13 @@ async function resolveItemTracks(identifier, fallbackDoc = {}, maxTracksPerItem 
       audioUrl,
       duration: Number(file.length) || 0,
       genre: Array.isArray(meta.subject) ? meta.subject[0] : meta.subject || 'Open Archive',
+      language:
+        fallbackLanguage ||
+        (Array.isArray(meta.language) ? meta.language[0] : meta.language) ||
+        null,
+      releaseYear: extractReleaseYear(meta.year || meta.date || fallbackDoc.year),
+      streamType: 'full',
+      isPlayable: true,
       source: 'Internet Archive',
       license,
       licenseUrl,
@@ -137,9 +176,21 @@ export const internetArchiveProvider = {
     return true;
   },
 
-  async search({ query = '', genre = '', page = 1, limit = 10, sort = 'downloads desc' } = {}) {
+  async search({
+    query = '',
+    genre = '',
+    category = '',
+    language = '',
+    page = 1,
+    limit = 10,
+    sort = 'downloads desc',
+  } = {}) {
+    const parsed = parseSearchInput({ query, category, genre, language });
     const rows = Math.min(Math.max(Number(limit) || 10, 1), 15);
-    const q = buildLegalQuery({ query, genre });
+    const catCfg = findCategoryConfig(parsed.category || category || genre);
+    const langCfg = findLanguageConfig(parsed.language || language);
+    const resolvedLanguage = langCfg?.label || catCfg?.language || null;
+    const q = buildLegalQuery({ query, genre, category, language, parsed });
 
     const searchParams = new URLSearchParams({
       q,
@@ -147,10 +198,10 @@ export const internetArchiveProvider = {
       page: String(Math.max(Number(page) || 1, 1)),
       output: 'json',
     });
-    ['identifier', 'title', 'creator', 'licenseurl', 'collection'].forEach((field) =>
+    ['identifier', 'title', 'creator', 'licenseurl', 'collection', 'year'].forEach((field) =>
       searchParams.append('fl[]', field)
     );
-    searchParams.append('sort[]', sort);
+    searchParams.append('sort[]', parsed.isLatest ? 'publicdate desc' : sort);
 
     const { data } = await axios.get(`${IA_SEARCH_URL}?${searchParams.toString()}`, {
       timeout: REQUEST_TIMEOUT,
@@ -161,19 +212,29 @@ export const internetArchiveProvider = {
 
     // Resolve metadata for top items in parallel to get real verified MP3 stream URLs
     const settled = await Promise.allSettled(
-      docs.slice(0, 8).map((doc) => resolveItemTracks(doc.identifier, doc, 1))
+      docs.slice(0, 8).map((doc) => resolveItemTracks(doc.identifier, doc, 1, resolvedLanguage))
     );
 
-    const tracks = [];
+    let tracks = [];
     for (const res of settled) {
       if (res.status === 'fulfilled' && Array.isArray(res.value)) {
         tracks.push(...res.value);
       }
     }
+    if (parsed.year || parsed.yearRange) {
+      tracks = tracks.filter((t) => matchesYearFilter(t, parsed));
+    }
     return tracks.slice(0, rows);
   },
 
-  async getDiscovery({ section = 'trending', genre = '', page = 1, limit = 8 } = {}) {
+  async getDiscovery({
+    section = 'trending',
+    genre = '',
+    category = '',
+    language = '',
+    page = 1,
+    limit = 8,
+  } = {}) {
     const sortMap = {
       trending: 'downloads desc',
       new: 'publicdate desc',
@@ -181,6 +242,8 @@ export const internetArchiveProvider = {
     };
     return this.search({
       genre,
+      category,
+      language,
       page,
       limit,
       sort: sortMap[section] || 'downloads desc',

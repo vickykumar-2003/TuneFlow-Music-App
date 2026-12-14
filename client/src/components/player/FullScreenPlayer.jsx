@@ -269,8 +269,8 @@ export default function FullScreenPlayer() {
                 <div className="flex items-center gap-2 mt-0.5">
                   <p className="text-sm text-zinc-400 truncate">
                     {currentTrack
-                      ? currentTrack.artist
-                      : 'Load a local audio file or connect Phase 4 streams'}
+                      ? `${currentTrack.artist}${currentTrack.album && currentTrack.album !== 'Single' ? ` · ${currentTrack.album}` : ''}${currentTrack.releaseYear ? ` (${currentTrack.releaseYear})` : ''}`
+                      : 'Load a local audio file or search songs'}
                   </p>
                   {currentTrack?.artist && currentTrack.source !== 'Local File' && (
                     <button

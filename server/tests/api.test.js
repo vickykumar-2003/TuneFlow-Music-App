@@ -37,6 +37,14 @@ test('GET /api/unknown-route returns 404 JSON', async () => {
   assert.match(body.message, /Route not found/);
 });
 
+test('GET /api/songs/categories returns all 10 music categories', async () => {
+  const res = await fetch(`${baseUrl}/api/songs/categories`);
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.ok(Array.isArray(body.categories));
+  assert.equal(body.categories.length, 10);
+});
+
 test('GET /api/songs?page=0 returns 400 validation error', async () => {
   const res = await fetch(`${baseUrl}/api/songs?page=0`);
   assert.equal(res.status, 400);

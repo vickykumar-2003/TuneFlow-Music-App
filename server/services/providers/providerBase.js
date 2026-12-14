@@ -10,26 +10,44 @@ export function normalizeTrack({
   artist,
   album = 'Single',
   coverImage = null,
-  audioUrl,
+  audioUrl = null,
   duration = 0,
   genre = 'General',
   language = null,
+  releaseYear = null,
+  streamType = null,
+  isPlayable = null,
   source,
   license,
   licenseUrl = null,
   attribution = null,
   externalUrl = null,
 }) {
+  const safeAudioUrl = audioUrl ? String(audioUrl).trim() : null;
+  const resolvedPlayable =
+    typeof isPlayable === 'boolean' ? isPlayable : Boolean(safeAudioUrl);
+  const resolvedStreamType =
+    streamType || (safeAudioUrl ? 'full' : 'metadata');
+  const parsedYear = Number.isInteger(Number(releaseYear))
+    ? Number(releaseYear)
+    : null;
+
   return {
     id: String(id),
     title: title?.trim() || 'Untitled Track',
     artist: artist?.trim() || 'Independent Artist',
     album: album?.trim() || 'Single',
     coverImage: coverImage || null,
-    audioUrl,
+    audioUrl: safeAudioUrl,
     duration: Number.isFinite(Number(duration)) ? Math.round(Number(duration)) : 0,
     genre: genre?.trim() || 'General',
     language: language ? String(language).trim() : null,
+    releaseYear:
+      parsedYear && parsedYear >= 1900 && parsedYear <= new Date().getFullYear() + 1
+        ? parsedYear
+        : null,
+    streamType: resolvedStreamType,
+    isPlayable: resolvedPlayable,
     source,
     license: license || 'Open License',
     licenseUrl,

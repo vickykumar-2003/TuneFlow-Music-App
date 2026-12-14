@@ -34,8 +34,8 @@ const songSchema = new mongoose.Schema(
     },
     audioUrl: {
       type: String,
-      required: [true, 'Audio stream URL is required'],
       trim: true,
+      default: null,
     },
     duration: {
       type: Number,
@@ -53,6 +53,20 @@ const songSchema = new mongoose.Schema(
       trim: true,
       default: null,
       index: true,
+    },
+    releaseYear: {
+      type: Number,
+      default: null,
+      index: true,
+    },
+    streamType: {
+      type: String,
+      enum: ['full', 'preview', 'metadata'],
+      default: 'full',
+    },
+    isPlayable: {
+      type: Boolean,
+      default: true,
     },
     source: {
       type: String,
@@ -104,7 +118,7 @@ songSchema.index({
  * Upserts a normalized provider track into MongoDB and returns the persisted Song document.
  */
 songSchema.statics.upsertFromTrack = async function upsertFromTrack(track) {
-  if (!track?.audioUrl) return null;
+  if (!track?.title) return null;
   const externalId = track.externalId || track.id;
 
   const payload = {
@@ -117,6 +131,9 @@ songSchema.statics.upsertFromTrack = async function upsertFromTrack(track) {
     duration: Number.isFinite(Number(track.duration)) ? Math.max(0, Math.round(Number(track.duration))) : 0,
     genre: track.genre || 'General',
     language: track.language || null,
+    releaseYear: Number.isInteger(Number(track.releaseYear)) ? Number(track.releaseYear) : null,
+    streamType: track.streamType || (track.audioUrl ? 'full' : 'metadata'),
+    isPlayable: typeof track.isPlayable === 'boolean' ? track.isPlayable : Boolean(track.audioUrl),
     source: track.source || 'Open Archive',
     license: track.license || 'Open License',
     licenseUrl: track.licenseUrl || null,

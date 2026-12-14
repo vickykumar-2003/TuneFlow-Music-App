@@ -1,16 +1,17 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Sparkles,
   TrendingUp,
   Clock,
   Disc3,
-  Users,
   ListMusic,
-  Compass,
+  Heart,
   Flame,
   RefreshCw,
   ShieldCheck,
+  Music2,
+  Play,
 } from 'lucide-react';
 import { getTimeGreeting } from '../utils/formatTime';
 import { GENRES } from '../utils/genres';
@@ -22,7 +23,7 @@ import { SkeletonCard, SkeletonRow } from '../components/ui/SkeletonCard';
 import { useUI } from '../context/UIContext';
 import { useLibrary } from '../context/LibraryContext';
 import { useAudioPlayer } from '../hooks/useAudioPlayer';
-import { fetchDiscoverySection } from '../services/musicService';
+import { fetchHomeFeed } from '../services/musicService';
 
 export default function HomePage() {
   const navigate = useNavigate();
@@ -34,31 +35,37 @@ export default function HomePage() {
     toggleLike,
     openAddToPlaylist,
   } = useLibrary();
-  const { currentTrack, isPlaying, playTrack, addToQueue } = useAudioPlayer();
+  const { currentTrack, isPlaying, playTrack, playQueue, addToQueue } = useAudioPlayer();
   const greeting = getTimeGreeting();
 
-  const [trending, setTrending] = useState([]);
-  const [newReleases, setNewReleases] = useState([]);
-  const [recommended, setRecommended] = useState([]);
-  const [providers, setProviders] = useState([]);
+  const [feed, setFeed] = useState({
+    trendingHindi: [],
+    punjabiCollection: [],
+    bhojpuriHits: [],
+    bollywoodHits: [],
+    romanticAndSad: [],
+    newReleases: [],
+    recommended: [],
+    providers: [],
+  });
   const [loading, setLoading] = useState(true);
   const [catalogError, setCatalogError] = useState(null);
 
   const loadCatalog = useCallback(async () => {
     setLoading(true);
     setCatalogError(null);
-
-    const [trendRes, newRes, recRes] = await Promise.all([
-      fetchDiscoverySection({ section: 'trending', limit: 8 }),
-      fetchDiscoverySection({ section: 'new', limit: 6 }),
-      fetchDiscoverySection({ section: 'recommended', limit: 6 }),
-    ]);
-
-    setTrending(trendRes.tracks);
-    setNewReleases(newRes.tracks);
-    setRecommended(recRes.tracks);
-    setProviders(trendRes.providers.length ? trendRes.providers : newRes.providers);
-    setCatalogError(trendRes.error || newRes.error || recRes.error || null);
+    const data = await fetchHomeFeed();
+    setFeed({
+      trendingHindi: data.trendingHindi,
+      punjabiCollection: data.punjabiCollection,
+      bhojpuriHits: data.bhojpuriHits,
+      bollywoodHits: data.bollywoodHits,
+      romanticAndSad: data.romanticAndSad,
+      newReleases: data.newReleases,
+      recommended: data.recommended,
+      providers: data.providers,
+    });
+    setCatalogError(data.error);
     setLoading(false);
   }, []);
 
@@ -66,45 +73,85 @@ export default function HomePage() {
     loadCatalog();
   }, [loadCatalog]);
 
-  const allLoadedTracks = useMemo(
-    () => [...trending, ...newReleases, ...recommended],
-    [trending, newReleases, recommended]
+  const currentId = currentTrack?.id || currentTrack?.externalId || currentTrack?._id;
+
+  const curatedMixes = [
+    {
+      id: 'mix-hindi',
+      title: 'Hindi Hits Mix',
+      subtitle: `${feed.trendingHindi.length} authorized tracks`,
+      tracks: feed.trendingHindi,
+      category: 'hindi',
+      gradient: 'from-purple-600/40 to-indigo-900/60',
+    },
+    {
+      id: 'mix-punjabi',
+      title: 'Punjabi Beats Mix',
+      subtitle: `${feed.punjabiCollection.length} authorized tracks`,
+      tracks: feed.punjabiCollection,
+      category: 'punjabi',
+      gradient: 'from-emerald-600/40 to-teal-900/60',
+    },
+    {
+      id: 'mix-bollywood',
+      title: 'Bollywood Vibes',
+      subtitle: `${feed.bollywoodHits.length} authorized tracks`,
+      tracks: feed.bollywoodHits,
+      category: 'bollywood',
+      gradient: 'from-fuchsia-600/40 to-purple-900/60',
+    },
+    {
+      id: 'mix-romantic-sad',
+      title: 'Romantic & Soulful',
+      subtitle: `${feed.romanticAndSad.length} authorized tracks`,
+      tracks: feed.romanticAndSad,
+      category: 'romantic',
+      gradient: 'from-rose-600/40 to-slate-900/60',
+    },
+  ];
+
+  const renderTrackGridSection = ({
+    title,
+    subtitle,
+    tracks,
+    actionTo,
+    emptyIcon,
+    emptyTitle,
+    emptyDescription,
+  }) => (
+    <section>
+      <SectionHeader title={title} subtitle={subtitle} actionTo={actionTo} />
+      {loading ? (
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <SkeletonCard key={i} />
+          ))}
+        </div>
+      ) : tracks.length > 0 ? (
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+          {tracks.map((track) => (
+            <MediaCard
+              key={track.id}
+              title={track.title}
+              subtitle={`${track.artist} · ${track.source}`}
+              image={track.coverImage}
+              badge={track.language || track.license}
+              onClick={() => playTrack(track, tracks)}
+              onPlay={() => playTrack(track, tracks)}
+            />
+          ))}
+        </div>
+      ) : (
+        <EmptyState
+          icon={emptyIcon}
+          title={emptyTitle}
+          description={emptyDescription}
+          actionLabel="Search Catalog"
+          onAction={() => navigate(actionTo || '/search')}
+        />
+      )}
+    </section>
   );
-
-  // Derive unique popular artists and featured albums from verified catalog responses
-  const popularArtists = useMemo(() => {
-    const map = new Map();
-    for (const track of allLoadedTracks) {
-      if (!track.artist || map.has(track.artist)) continue;
-      map.set(track.artist, {
-        name: track.artist,
-        source: track.source,
-        coverImage: track.coverImage,
-        sampleTrack: track,
-      });
-      if (map.size >= 5) break;
-    }
-    return Array.from(map.values());
-  }, [allLoadedTracks]);
-
-  const featuredAlbums = useMemo(() => {
-    const map = new Map();
-    for (const track of allLoadedTracks) {
-      const key = `${track.album}-${track.artist}`;
-      if (!track.album || map.has(key)) continue;
-      map.set(key, {
-        album: track.album,
-        artist: track.artist,
-        license: track.license,
-        coverImage: track.coverImage,
-        sampleTrack: track,
-      });
-      if (map.size >= 5) break;
-    }
-    return Array.from(map.values());
-  }, [allLoadedTracks]);
-
-  const currentId = currentTrack?.id || currentTrack?._id;
 
   return (
     <div className="space-y-9">
@@ -113,7 +160,7 @@ export default function HomePage() {
         <div className="max-w-2xl space-y-3 relative z-10">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-xs font-medium text-purple-300">
             <Sparkles className="w-3.5 h-3.5 text-green-400" />
-            <span>100% Free &amp; Legal Music Discovery</span>
+            <span>Hindi, Punjabi, Bhojpuri, Bollywood &amp; Global Free Music</span>
           </div>
 
           <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-white">
@@ -121,8 +168,8 @@ export default function HomePage() {
           </h1>
 
           <p className="text-sm sm:text-base text-zinc-300 leading-relaxed">
-            Stream Creative Commons, public domain, and independent artist releases across your
-            phone, tablet, and desktop.
+            Discover and stream music from authorized open-streaming sources across mobile phones,
+            tablets, and laptops.
           </p>
 
           <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -130,7 +177,7 @@ export default function HomePage() {
               to="/search"
               className="inline-flex items-center justify-center px-5 py-2.5 rounded-full text-sm font-semibold bg-gradient-to-r from-purple-600 to-green-500 text-white hover:opacity-95 active:scale-[0.98] transition"
             >
-              Explore Catalog
+              Explore Categories
             </Link>
             <button
               type="button"
@@ -141,9 +188,9 @@ export default function HomePage() {
             </button>
           </div>
 
-          {providers.length > 0 && (
+          {feed.providers.length > 0 && (
             <div className="flex flex-wrap items-center gap-2 pt-2">
-              {providers.map((p) => (
+              {feed.providers.map((p) => (
                 <span
                   key={p.id}
                   className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border ${
@@ -178,177 +225,29 @@ export default function HomePage() {
         </div>
       )}
 
-      {/* Browse by Genres */}
+      {/* 10 Music Categories */}
       <section>
         <SectionHeader
-          title="Browse by Genres"
-          subtitle="Pick a vibe to filter discovery"
+          title="Browse Categories"
+          subtitle="Hindi, Punjabi, Bhojpuri, Bollywood, moods & classics"
           actionTo="/search"
-          actionLabel="Open Search"
+          actionLabel="Search All"
         />
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
-          {GENRES.map((genre) => (
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4">
+          {GENRES.map((category) => (
             <button
-              key={genre.id}
+              key={category.id}
               type="button"
-              onClick={() => navigate(`/search?genre=${encodeURIComponent(genre.id)}`)}
-              className={`group relative rounded-2xl p-4 text-left overflow-hidden bg-gradient-to-br ${genre.gradient} min-h-[104px] flex flex-col justify-between shadow-lg hover:scale-[1.02] active:scale-[0.99] transition`}
+              onClick={() => navigate(`/search?category=${encodeURIComponent(category.id)}`)}
+              className={`group relative rounded-2xl p-4 text-left overflow-hidden bg-gradient-to-br ${category.gradient} min-h-[100px] flex flex-col justify-between shadow-lg hover:scale-[1.02] active:scale-[0.99] transition`}
             >
-              <span className="text-base sm:text-lg font-bold text-white tracking-tight">
-                {genre.name}
+              <span className="text-sm sm:text-base font-bold text-white tracking-tight">
+                {category.name}
               </span>
-              <span className="text-xs text-white/80 line-clamp-2">{genre.description}</span>
+              <span className="text-xs text-white/80 line-clamp-2">{category.description}</span>
             </button>
           ))}
         </div>
-      </section>
-
-      {/* Trending Songs */}
-      <section>
-        <SectionHeader
-          title="Trending Songs"
-          subtitle="Popular Creative Commons & open-archive tracks"
-          actionTo="/search?tab=songs"
-        />
-        {loading ? (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <SkeletonCard key={i} />
-            ))}
-          </div>
-        ) : trending.length > 0 ? (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
-            {trending.map((track) => (
-              <MediaCard
-                key={track.id}
-                title={track.title}
-                subtitle={`${track.artist} · ${track.license}`}
-                image={track.coverImage}
-                badge={track.source}
-                onClick={() => playTrack(track, trending)}
-                onPlay={() => playTrack(track, trending)}
-              />
-            ))}
-          </div>
-        ) : (
-          <EmptyState
-            icon={TrendingUp}
-            title="No trending tracks loaded"
-            description="Start the TuneFlow Express server to fetch live legal streams from Internet Archive and Jamendo."
-            actionLabel="Retry Connection"
-            onAction={loadCatalog}
-          />
-        )}
-      </section>
-
-      {/* New Releases & Recommended Music */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <section>
-          <SectionHeader title="New Releases" subtitle="Fresh additions to the open catalog" />
-          {loading ? (
-            <div className="space-y-2">
-              {Array.from({ length: 4 }).map((_, i) => (
-                <SkeletonRow key={i} />
-              ))}
-            </div>
-          ) : newReleases.length > 0 ? (
-            <div className="space-y-1 rounded-2xl bg-tune-surface/60 border border-tune-border p-2">
-              {newReleases.map((track, idx) => (
-                <TrackRow
-                  key={track.id}
-                  track={track}
-                  index={idx}
-                  isActive={currentId === track.id}
-                  isPlaying={isPlaying}
-                  isLiked={isTrackLiked(track)}
-                  onPlay={(t) => playTrack(t, newReleases)}
-                  onAddToQueue={addToQueue}
-                  onAddToPlaylist={openAddToPlaylist}
-                  onToggleLike={toggleLike}
-                />
-              ))}
-            </div>
-          ) : (
-            <EmptyState
-              icon={Flame}
-              title="New releases unavailable"
-              description="Latest licensed tracks appear here once the API server is reachable."
-            />
-          )}
-        </section>
-
-        <section>
-          <SectionHeader
-            title="Recommended Music"
-            subtitle="Curated picks with verified open licenses"
-          />
-          {loading ? (
-            <div className="space-y-2">
-              {Array.from({ length: 4 }).map((_, i) => (
-                <SkeletonRow key={i} />
-              ))}
-            </div>
-          ) : recommended.length > 0 ? (
-            <div className="space-y-1 rounded-2xl bg-tune-surface/60 border border-tune-border p-2">
-              {recommended.map((track, idx) => (
-                <TrackRow
-                  key={track.id}
-                  track={track}
-                  index={idx}
-                  isActive={currentId === track.id}
-                  isPlaying={isPlaying}
-                  isLiked={isTrackLiked(track)}
-                  onPlay={(t) => playTrack(t, recommended)}
-                  onAddToQueue={addToQueue}
-                  onAddToPlaylist={openAddToPlaylist}
-                  onToggleLike={toggleLike}
-                />
-              ))}
-            </div>
-          ) : (
-            <EmptyState
-              icon={Compass}
-              title="Recommendations unavailable"
-              description="Open-licensed highlights will load when the backend music service is running."
-            />
-          )}
-        </section>
-      </div>
-
-      {/* Popular Artists */}
-      <section>
-        <SectionHeader
-          title="Popular Artists"
-          subtitle="Independent creators sharing open music"
-          actionTo="/search?tab=artists"
-        />
-        {loading ? (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4">
-            {Array.from({ length: 5 }).map((_, i) => (
-              <SkeletonCard key={i} round />
-            ))}
-          </div>
-        ) : popularArtists.length > 0 ? (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4">
-            {popularArtists.map((artist) => (
-              <MediaCard
-                key={artist.name}
-                title={artist.name}
-                subtitle={artist.source}
-                image={artist.coverImage}
-                round
-                onClick={() => navigate(`/search?q=${encodeURIComponent(artist.name)}`)}
-                onPlay={() => playTrack(artist.sampleTrack, allLoadedTracks)}
-              />
-            ))}
-          </div>
-        ) : (
-          <EmptyState
-            icon={Users}
-            title="No artists loaded yet"
-            description="Artist cards populate automatically from the legal catalog feed."
-          />
-        )}
       </section>
 
       {/* Recently Played */}
@@ -360,14 +259,14 @@ export default function HomePage() {
           actionLabel="View Library"
         />
         {recentlyPlayed.length > 0 ? (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-            {recentlyPlayed.slice(0, 5).map((track) => (
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+            {recentlyPlayed.slice(0, 6).map((track) => (
               <MediaCard
                 key={track.id || track._id}
                 title={track.title}
                 subtitle={track.artist}
                 image={track.coverImage}
-                badge={track.source}
+                badge={track.language || track.source}
                 onClick={() => playTrack(track, recentlyPlayed)}
                 onPlay={() => playTrack(track, recentlyPlayed)}
               />
@@ -376,22 +275,141 @@ export default function HomePage() {
         ) : (
           <EmptyState
             icon={Clock}
-            title="No recently played tracks yet"
-            description="Sign in and play tracks from Discovery or Search to build your cross-device listening history."
-            actionLabel="Browse Genres"
+            title="No recently played songs yet"
+            description="Sign in and play tracks from any category to build your personal listening history."
+            actionLabel="Browse Categories"
             onAction={() => navigate('/search')}
           />
         )}
       </section>
 
-      {/* Popular / Personal Playlists */}
+      {/* Trending Hindi Songs */}
+      {renderTrackGridSection({
+        title: 'Trending Hindi Songs',
+        subtitle: 'Popular authorized Hindi tracks & indie releases',
+        tracks: feed.trendingHindi,
+        actionTo: '/search?category=hindi',
+        emptyIcon: TrendingUp,
+        emptyTitle: 'No Hindi songs returned by providers right now',
+        emptyDescription:
+          'Connected legal providers currently have no authorized Hindi matches for this query. Try searching by artist or title.',
+      })}
+
+      {/* Punjabi Music Collection */}
+      {renderTrackGridSection({
+        title: 'Punjabi Music Collection',
+        subtitle: 'Punjabi beats, folk & urban tracks',
+        tracks: feed.punjabiCollection,
+        actionTo: '/search?category=punjabi',
+        emptyIcon: Music2,
+        emptyTitle: 'No Punjabi songs available in this batch',
+        emptyDescription:
+          'Authorized providers returned empty results for Punjabi right now. Try searching directly or checking back shortly.',
+      })}
+
+      {/* Bhojpuri Hits */}
+      {renderTrackGridSection({
+        title: 'Bhojpuri Hits',
+        subtitle: 'Regional Bhojpuri melodies & folk audio',
+        tracks: feed.bhojpuriHits,
+        actionTo: '/search?category=bhojpuri',
+        emptyIcon: Disc3,
+        emptyTitle: 'No Bhojpuri songs found on connected legal providers',
+        emptyDescription:
+          'Free legal APIs currently do not list authorized Bhojpuri tracks for this query. No fake audio is shown.',
+      })}
+
+      {/* Bollywood Hits */}
+      {renderTrackGridSection({
+        title: 'Bollywood Hits',
+        subtitle: 'Bollywood-inspired & cinematic soundtrack streams',
+        tracks: feed.bollywoodHits,
+        actionTo: '/search?category=bollywood',
+        emptyIcon: Flame,
+        emptyTitle: 'No Bollywood songs returned right now',
+        emptyDescription:
+          'Connected providers returned zero authorized Bollywood tracks. Use Search to explore specific artists or titles.',
+      })}
+
+      {/* Romantic & Sad Songs */}
       <section>
         <SectionHeader
-          title="Popular Playlists"
-          subtitle="Your custom mixes and collections"
+          title="Romantic & Sad Songs"
+          subtitle="Soft love ballads and soulful tracks"
+          actionTo="/search?category=romantic"
+        />
+        {loading ? (
+          <div className="space-y-2">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <SkeletonRow key={i} />
+            ))}
+          </div>
+        ) : feed.romanticAndSad.length > 0 ? (
+          <div className="space-y-1 rounded-2xl bg-tune-surface/60 border border-tune-border p-2">
+            {feed.romanticAndSad.map((track, idx) => (
+              <TrackRow
+                key={track.id}
+                track={track}
+                index={idx}
+                isActive={currentId === track.id}
+                isPlaying={isPlaying}
+                isLiked={isTrackLiked(track)}
+                onPlay={(t) => playTrack(t, feed.romanticAndSad)}
+                onAddToQueue={addToQueue}
+                onAddToPlaylist={openAddToPlaylist}
+                onToggleLike={toggleLike}
+              />
+            ))}
+          </div>
+        ) : (
+          <EmptyState
+            icon={Heart}
+            title="No Romantic or Sad songs loaded"
+            description="Try filtering by Romantic or Sad Songs in Search to query all providers."
+            actionLabel="Explore Romantic Songs"
+            onAction={() => navigate('/search?category=romantic')}
+          />
+        )}
+      </section>
+
+      {/* Recommended Playlists */}
+      <section>
+        <SectionHeader
+          title="Recommended Playlists"
+          subtitle="Quick mixes & your personal playlists"
           actionTo="/playlists"
           actionLabel="Manage Playlists"
         />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
+          {curatedMixes.map((mix) => (
+            <div
+              key={mix.id}
+              className={`rounded-2xl bg-gradient-to-br ${mix.gradient} border border-tune-border p-4 flex items-center justify-between gap-3`}
+            >
+              <button
+                type="button"
+                onClick={() => navigate(`/search?category=${mix.category}`)}
+                className="min-w-0 text-left flex-1"
+              >
+                <p className="text-sm font-bold text-white truncate">{mix.title}</p>
+                <p className="text-xs text-zinc-300 mt-0.5">{mix.subtitle}</p>
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  mix.tracks.length > 0
+                    ? playQueue(mix.tracks, 0)
+                    : navigate(`/search?category=${mix.category}`)
+                }
+                aria-label={`Play ${mix.title}`}
+                className="w-10 h-10 rounded-full bg-green-500 text-black flex items-center justify-center shrink-0 hover:scale-105 active:scale-95 transition"
+              >
+                <Play className="w-4 h-4 fill-current ml-0.5" />
+              </button>
+            </div>
+          ))}
+        </div>
+
         {playlists.length > 0 ? (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
             {playlists.map((pl) => {
@@ -402,7 +420,7 @@ export default function HomePage() {
                   title={pl.name}
                   subtitle={`${(pl.songs || []).length} tracks`}
                   image={pl.coverImage}
-                  badge="Playlist"
+                  badge="Your Playlist"
                   onClick={() => navigate(`/playlists/${plId}`)}
                 />
               );
@@ -411,45 +429,49 @@ export default function HomePage() {
         ) : (
           <EmptyState
             icon={ListMusic}
-            title="Start your first playlist"
-            description="Organize your favourite free music into custom playlists for workouts, focus, or chill evenings."
+            title="Create your own personal playlists"
+            description="Save Hindi, Punjabi, Bollywood, or devotional favourites into custom playlists."
             actionLabel="Create Playlist"
             onAction={() => setIsCreatePlaylistOpen(true)}
           />
         )}
       </section>
 
-      {/* Featured Albums */}
+      {/* New Releases */}
       <section>
         <SectionHeader
-          title="Featured Albums"
-          subtitle="Releases with verified licensing & attribution"
-          actionTo="/search?tab=albums"
+          title="New Releases"
+          subtitle="Freshly added open-licensed tracks"
+          actionTo="/search?tab=songs"
         />
         {loading ? (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4">
-            {Array.from({ length: 5 }).map((_, i) => (
-              <SkeletonCard key={i} />
+          <div className="space-y-2">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <SkeletonRow key={i} />
             ))}
           </div>
-        ) : featuredAlbums.length > 0 ? (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4">
-            {featuredAlbums.map((item) => (
-              <MediaCard
-                key={`${item.album}-${item.artist}`}
-                title={item.album}
-                subtitle={`${item.artist} · ${item.license}`}
-                image={item.coverImage}
-                onClick={() => playTrack(item.sampleTrack, allLoadedTracks)}
-                onPlay={() => playTrack(item.sampleTrack, allLoadedTracks)}
+        ) : feed.newReleases.length > 0 ? (
+          <div className="space-y-1 rounded-2xl bg-tune-surface/60 border border-tune-border p-2">
+            {feed.newReleases.map((track, idx) => (
+              <TrackRow
+                key={track.id}
+                track={track}
+                index={idx}
+                isActive={currentId === track.id}
+                isPlaying={isPlaying}
+                isLiked={isTrackLiked(track)}
+                onPlay={(t) => playTrack(t, feed.newReleases)}
+                onAddToQueue={addToQueue}
+                onAddToPlaylist={openAddToPlaylist}
+                onToggleLike={toggleLike}
               />
             ))}
           </div>
         ) : (
           <EmptyState
-            icon={Disc3}
-            title="Featured albums unavailable"
-            description="Album cards populate automatically from the connected legal music providers."
+            icon={Flame}
+            title="New releases unavailable"
+            description="Latest licensed tracks appear here when providers are reachable."
           />
         )}
       </section>
