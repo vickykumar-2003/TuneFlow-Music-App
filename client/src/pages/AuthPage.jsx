@@ -1,19 +1,27 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, Loader2, Radio } from 'lucide-react';
+import { Eye, EyeOff, Loader2, Radio, Server } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { getApiErrorMessage } from '../services/api';
+import { useUI } from '../context/UIContext';
+import {
+  getApiBaseUrl,
+  getApiErrorMessage,
+  setCustomApiBaseUrl,
+} from '../services/api';
 
 export default function AuthPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { isAuthenticated, login, register } = useAuth();
+  const { showToast } = useUI();
 
   const redirectTo = location.state?.from?.pathname || '/';
 
   const [mode, setMode] = useState('login'); // 'login' | 'register'
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [showServerConfig, setShowServerConfig] = useState(false);
+  const [apiUrlInput, setApiUrlInput] = useState(getApiBaseUrl);
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -193,6 +201,60 @@ export default function AuthPage() {
             </span>
           </button>
         </form>
+
+        {/* Server connection settings for mobile LAN / Render switching */}
+        <div className="pt-2 border-t border-tune-border/70">
+          <button
+            type="button"
+            onClick={() => setShowServerConfig((prev) => !prev)}
+            className="w-full flex items-center justify-center gap-1.5 text-xs text-zinc-400 hover:text-zinc-200 transition"
+          >
+            <Server className="w-3.5 h-3.5 text-purple-400" />
+            <span>
+              {showServerConfig ? 'Hide API Server Settings' : 'API Server Settings'}
+            </span>
+          </button>
+
+          {showServerConfig && (
+            <div className="mt-3 space-y-2">
+              <label htmlFor="api-url-input" className="block text-[11px] text-zinc-400">
+                Backend API URL (LAN IP or Render URL)
+              </label>
+              <input
+                id="api-url-input"
+                type="url"
+                value={apiUrlInput}
+                onChange={(e) => setApiUrlInput(e.target.value)}
+                placeholder="http://10.222.243.105:5000/api"
+                className="w-full h-10 px-3 rounded-xl bg-tune-bg border border-tune-border text-xs text-white focus:outline-none focus:border-purple-500"
+              />
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const reset = setCustomApiBaseUrl('');
+                    setApiUrlInput(reset);
+                    showToast(`Reset API URL to ${reset}`, 'info');
+                  }}
+                  className="px-3 py-1.5 rounded-full text-[11px] font-medium bg-white/5 text-zinc-300"
+                >
+                  Reset Default
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const updated = setCustomApiBaseUrl(apiUrlInput);
+                    setApiUrlInput(updated);
+                    showToast(`Saved API URL: ${updated}`, 'success');
+                  }}
+                  className="px-3.5 py-1.5 rounded-full text-[11px] font-semibold bg-purple-600 text-white"
+                >
+                  Save URL
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

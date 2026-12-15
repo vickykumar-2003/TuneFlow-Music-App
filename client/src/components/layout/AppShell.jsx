@@ -23,8 +23,8 @@ export default function AppShell({ children }) {
           <OfflineBanner />
           <TopBar />
 
-          {/* Main scrollable page area; extra bottom padding clears mobile mini player + nav or desktop player bar */}
-          <main className="flex-1 overflow-y-auto overflow-x-hidden px-4 sm:px-6 lg:px-8 pt-5 pb-36 md:pb-28">
+          {/* Main scrollable page area; extra bottom padding clears mobile floating mini player + nav or desktop player bar */}
+          <main className="flex-1 overflow-y-auto overflow-x-hidden px-4 sm:px-6 lg:px-8 pt-5 pb-[calc(9.5rem+env(safe-area-inset-bottom,0px))] md:pb-28">
             <div className="max-w-7xl mx-auto">
               <InstallPromptBanner />
               {children}

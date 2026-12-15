@@ -5,6 +5,7 @@ const DISMISS_KEY = 'tuneflow_install_dismissed';
 function checkStandalone() {
   if (typeof window === 'undefined') return false;
   return (
+    window.Capacitor?.isNativePlatform?.() === true ||
     window.matchMedia?.('(display-mode: standalone)').matches ||
     window.navigator?.standalone === true
   );

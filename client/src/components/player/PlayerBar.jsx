@@ -53,7 +53,7 @@ export default function PlayerBar() {
     <div
       role="region"
       aria-label="Music player"
-      className="fixed z-30 left-0 right-0 bottom-16 md:bottom-0 bg-tune-surface/95 backdrop-blur-xl border-t border-tune-border"
+      className="fixed z-30 left-0 right-0 bottom-[calc(4rem+env(safe-area-inset-bottom,0px))] mx-2 mb-1.5 rounded-2xl border border-tune-border shadow-xl shadow-black/60 md:mx-0 md:mb-0 md:rounded-none md:border-x-0 md:border-b-0 md:shadow-none md:bottom-0 bg-tune-surface/95 backdrop-blur-xl overflow-hidden"
     >
       {/* Mobile mini-player progress strip */}
       <div className="md:hidden h-0.5 w-full bg-zinc-800 overflow-hidden">

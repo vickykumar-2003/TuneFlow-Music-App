@@ -3,6 +3,7 @@
  */
 export function registerServiceWorker(onUpdateAvailable) {
   if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
+  if (window.Capacitor?.isNativePlatform?.()) return;
 
   // Register only in production or secure localhost origins
   const isLocalhost =

@@ -1,5 +1,31 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import dotenv from 'dotenv';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const serverEnvPath = path.resolve(__dirname, '../.env');
+
+// Always load server/.env regardless of the working directory used to launch Node
+dotenv.config({ path: serverEnvPath });
+
+function cleanEnvValue(value) {
+  if (value === undefined || value === null) return '';
+  let trimmed = String(value).trim();
+  if (
+    (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+    (trimmed.startsWith("'") && trimmed.endsWith("'"))
+  ) {
+    trimmed = trimmed.slice(1, -1).trim();
+  }
+  return trimmed;
+}
+
 function parseAllowedOrigins() {
-  const raw = process.env.ALLOWED_ORIGINS || process.env.CLIENT_URL || 'http://localhost:5173';
+  const raw =
+    cleanEnvValue(process.env.ALLOWED_ORIGINS) ||
+    cleanEnvValue(process.env.CLIENT_URL) ||
+    'http://localhost:5173';
+
   return raw
     .split(',')
     .map((origin) => origin.trim().replace(/\/+$/, ''))
@@ -7,15 +33,64 @@ function parseAllowedOrigins() {
 }
 
 export const env = {
-  port: Number(process.env.PORT) || 5000,
-  nodeEnv: process.env.NODE_ENV || 'development',
-  isProduction: process.env.NODE_ENV === 'production',
-  mongoUri: process.env.MONGO_URI || '',
-  jwtSecret: process.env.JWT_SECRET || '',
-  jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
-  jamendoClientId: process.env.JAMENDO_CLIENT_ID || '',
+  port: Number(cleanEnvValue(process.env.PORT)) || 5000,
+  nodeEnv: cleanEnvValue(process.env.NODE_ENV) || 'development',
+  isProduction: cleanEnvValue(process.env.NODE_ENV) === 'production',
+  mongoUri: cleanEnvValue(process.env.MONGO_URI),
+  jwtSecret: cleanEnvValue(process.env.JWT_SECRET),
+  jwtExpiresIn: cleanEnvValue(process.env.JWT_EXPIRES_IN) || '7d',
+  jamendoClientId: cleanEnvValue(process.env.JAMENDO_CLIENT_ID),
   allowedOrigins: parseAllowedOrigins(),
 };
+
+/**
+ * Validates MongoDB URI syntax without ever including credentials in error messages.
+ */
+export function validateMongoUriFormat(uri) {
+  if (!uri) {
+    return { valid: false, reason: 'MONGO_URI is missing in server/.env.' };
+  }
+
+  if (!uri.startsWith('mongodb://') && !uri.startsWith('mongodb+srv://')) {
+    return {
+      valid: false,
+      reason: 'MONGO_URI must start with "mongodb://" or "mongodb+srv://".',
+    };
+  }
+
+  let parsed;
+  try {
+    parsed = new URL(uri);
+  } catch {
+    return {
+      valid: false,
+      reason:
+        'MONGO_URI is malformed. If your password contains special characters (@, :, /, #, %), URL-encode them.',
+    };
+  }
+
+  if (!parsed.hostname) {
+    return { valid: false, reason: 'MONGO_URI is missing a valid cluster hostname.' };
+  }
+
+  // Detect literal "<password>" placeholder brackets left over from Atlas template strings
+  if (parsed.password && /^%3C.*%3E$/i.test(parsed.password)) {
+    return {
+      valid: false,
+      reason:
+        'MONGO_URI password is wrapped in "< >" brackets. Remove the angle brackets around your password.',
+    };
+  }
+
+  if (uri.startsWith('mongodb+srv://') && (!parsed.username || !parsed.password)) {
+    return {
+      valid: false,
+      reason: 'MONGO_URI is missing a database username or password.',
+    };
+  }
+
+  return { valid: true, hostname: parsed.hostname, dbName: parsed.pathname.replace(/^\//, '') };
+}
 
 export function getJwtSecret() {
   if (!env.jwtSecret) {
@@ -36,7 +111,6 @@ export function validateProductionEnv() {
   if (!env.mongoUri) {
     console.warn('[TuneFlow Config] Warning: MONGO_URI is not set in production.');
   }
-  // Validates JWT secret eagerly at startup in production
   getJwtSecret();
 }
 

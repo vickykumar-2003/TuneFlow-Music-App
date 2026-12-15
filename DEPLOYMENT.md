@@ -8,7 +8,7 @@ Follow these steps to deploy **TuneFlow** publicly over HTTPS so anyone can use 
 
 1. Create a free M0 cluster in [MongoDB Atlas](https://www.mongodb.com/atlas).
 2. Under **Database Access**, create a database user with read/write permissions and copy the password.
-3. Under **Network Access**, allow access from Render's dynamic outbound IPs (`0.0.0.0/0` or your specific Render IP range).
+3. Under **Network Access**, add your deployment provider's static outbound IP addresses (or use MongoDB Atlas Private Endpoint / VPC peering). Avoid leaving `0.0.0.0/0` enabled permanently in production.
 4. Copy your SRV connection string and append the database name:
    ```text
    mongodb+srv://<username>:<password>@<cluster>.mongodb.net/tuneflow?retryWrites=true&w=majority

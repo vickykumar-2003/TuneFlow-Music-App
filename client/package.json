@@ -12,9 +12,14 @@
     "prebuild": "node scripts/generate-pwa-icons.mjs",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test tests/*.test.js"
+    "test": "node --test tests/*.test.js",
+    "cap:sync": "npm run build && npx cap sync android",
+    "cap:open": "npx cap open android"
   },
   "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/cli": "^9.2.0",
+    "@capacitor/core": "^9.2.0",
     "axios": "^1.7.9",
     "lucide-react": "^0.469.0",
     "react": "^18.3.1",
