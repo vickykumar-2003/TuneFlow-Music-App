@@ -76,7 +76,7 @@ export default function FullScreenPlayer() {
       role="dialog"
       aria-modal="true"
       aria-label="Expanded music player"
-      className="fixed inset-0 z-50 bg-gradient-to-b from-[#1a132c] via-tune-bg to-black flex flex-col pt-safe pb-safe animate-slideUp"
+      className="fixed inset-0 z-[60] bg-gradient-to-b from-[#1a132c] via-tune-bg to-black flex flex-col pt-safe pb-safe animate-slideUp"
     >
       {/* Hidden local audio picker for instant Phase 3 player testing */}
       <input

@@ -3,19 +3,30 @@ import axios from 'axios';
 export const TOKEN_STORAGE_KEY = 'tuneflow_token';
 export const API_URL_STORAGE_KEY = 'tuneflow_api_base_url';
 
-const DEFAULT_API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
+export const API_BASE_URL = (
+  import.meta.env.VITE_API_URL ||
+  import.meta.env.VITE_API_BASE_URL ||
+  'https://tuneflow-music-app.onrender.com'
+).replace(/\/$/, '');
+
+function toApiRoot(rawUrl) {
+  const cleaned = String(rawUrl || '')
+    .trim()
+    .replace(/\/+$/, '')
+    .replace(/\/api$/i, '');
+  return `${cleaned}/api`;
+}
 
 export function getApiBaseUrl() {
   try {
     const saved = localStorage.getItem(API_URL_STORAGE_KEY);
     if (saved && /^https?:\/\//i.test(saved.trim())) {
-      return saved.trim().replace(/\/+$/, '');
+      return toApiRoot(saved);
     }
   } catch {
     // Ignore storage access errors
   }
-  return DEFAULT_API_BASE_URL.replace(/\/+$/, '');
+  return toApiRoot(API_BASE_URL);
 }
 
 export function setCustomApiBaseUrl(url) {
@@ -35,7 +46,7 @@ export function setCustomApiBaseUrl(url) {
 
 const api = axios.create({
   baseURL: getApiBaseUrl(),
-  timeout: 12000,
+  timeout: 25000,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -76,7 +87,9 @@ api.interceptors.response.use(
 
 export function getApiErrorMessage(err, fallback = 'Request failed. Please try again.') {
   if (err?.response?.data?.message) return err.response.data.message;
-  if (err?.code === 'ECONNABORTED') return 'Request timed out. Check your internet connection.';
+  if (err?.code === 'ECONNABORTED') {
+    return 'Request timed out. If Render free server was sleeping, wait 20–30 seconds and try again.';
+  }
   if (!err?.response) {
     return `Cannot reach TuneFlow API server (${getApiBaseUrl()}). Ensure the backend server is running and reachable.`;
   }

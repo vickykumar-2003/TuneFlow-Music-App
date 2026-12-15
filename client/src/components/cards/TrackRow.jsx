@@ -97,6 +97,11 @@ function TrackRow({
           >
             {track.title}
           </p>
+          {isPlayable && !isPreview && (
+            <span className="shrink-0 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-green-500/15 text-green-300 border border-green-500/30">
+              Full Song
+            </span>
+          )}
           {isPreview && (
             <span className="shrink-0 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-purple-500/20 text-purple-300 border border-purple-500/30">
               30s Preview

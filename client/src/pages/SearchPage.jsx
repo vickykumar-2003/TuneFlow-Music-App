@@ -79,10 +79,12 @@ export default function SearchPage() {
   const initialCategory = searchParams.get('category') || searchParams.get('genre') || '';
   const initialLanguage = searchParams.get('language') || 'all';
   const initialTab = searchParams.get('tab') || 'all';
+  const initialFullOnly = searchParams.get('fullOnly') === '1';
 
   const [query, setQuery] = useState(initialQuery);
   const [selectedCategory, setSelectedCategory] = useState(initialCategory);
   const [selectedLanguage, setSelectedLanguage] = useState(initialLanguage);
+  const [fullOnly, setFullOnly] = useState(initialFullOnly);
   const [activeTab, setActiveTab] = useState(initialTab);
   const [page, setPage] = useState(1);
 
@@ -100,10 +102,12 @@ export default function SearchPage() {
     const paramCat = searchParams.get('category') || searchParams.get('genre') || '';
     const paramLang = searchParams.get('language') || 'all';
     const paramTab = searchParams.get('tab') || 'all';
+    const paramFull = searchParams.get('fullOnly') === '1';
 
     setQuery((prev) => (prev.trim() === paramQ ? prev : paramQ));
     setSelectedCategory(paramCat);
     setSelectedLanguage(paramLang);
+    setFullOnly(paramFull);
     setActiveTab(paramTab);
     setPage(1);
   }, [searchParams]);
@@ -142,6 +146,7 @@ export default function SearchPage() {
         q: trimmed,
         category: selectedCategory,
         language: selectedLanguage === 'all' ? '' : selectedLanguage,
+        fullOnly,
         page,
         limit,
       });
@@ -164,18 +169,20 @@ export default function SearchPage() {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [query, selectedCategory, selectedLanguage, activeTab, page, retryCount]);
+  }, [query, selectedCategory, selectedLanguage, fullOnly, activeTab, page, retryCount]);
 
   const syncUrlParams = ({
     nextQuery = query,
     nextCategory = selectedCategory,
     nextLanguage = selectedLanguage,
+    nextFullOnly = fullOnly,
     nextTab = activeTab,
   }) => {
     const params = {};
     if (nextQuery.trim()) params.q = nextQuery.trim();
     if (nextCategory) params.category = nextCategory;
     if (nextLanguage && nextLanguage !== 'all') params.language = nextLanguage;
+    if (nextFullOnly) params.fullOnly = '1';
     if (nextTab && nextTab !== 'all') params.tab = nextTab;
     setSearchParams(params, { replace: true });
   };
@@ -203,6 +210,7 @@ export default function SearchPage() {
     setQuery('');
     setSelectedCategory('');
     setSelectedLanguage('all');
+    setFullOnly(false);
     setPage(1);
     setSearchParams({}, { replace: true });
   };
@@ -400,28 +408,47 @@ export default function SearchPage() {
         })}
       </div>
 
-      {/* Category tabs */}
-      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
-        {TABS.map((tab) => {
-          const active = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => {
-                setActiveTab(tab.id);
-                syncUrlParams({ nextTab: tab.id });
-              }}
-              className={`shrink-0 px-4 py-2 rounded-full text-xs sm:text-sm font-semibold transition ${
-                active
-                  ? 'bg-purple-600 text-white shadow-md shadow-purple-900/40'
-                  : 'bg-tune-surface border border-tune-border text-zinc-300 hover:text-white'
-              }`}
-            >
-              {tab.label}
-            </button>
-          );
-        })}
+      {/* Category tabs + Full Songs Only filter */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+          {TABS.map((tab) => {
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => {
+                  setActiveTab(tab.id);
+                  syncUrlParams({ nextTab: tab.id });
+                }}
+                className={`shrink-0 px-4 py-2 rounded-full text-xs sm:text-sm font-semibold transition ${
+                  active
+                    ? 'bg-purple-600 text-white shadow-md shadow-purple-900/40'
+                    : 'bg-tune-surface border border-tune-border text-zinc-300 hover:text-white'
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            const next = !fullOnly;
+            setFullOnly(next);
+            setPage(1);
+            syncUrlParams({ nextFullOnly: next });
+          }}
+          className={`shrink-0 px-3.5 py-2 rounded-full text-xs font-semibold border transition ${
+            fullOnly
+              ? 'bg-green-500/20 border-green-500/50 text-green-300'
+              : 'bg-tune-surface border-tune-border text-zinc-300 hover:text-white'
+          }`}
+        >
+          {fullOnly ? '✓ Full Songs Only' : 'Full Songs Only'}
+        </button>
       </div>
 
       {/* Active filters indicator */}

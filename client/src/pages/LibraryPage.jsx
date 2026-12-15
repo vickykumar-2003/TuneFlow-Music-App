@@ -1,25 +1,41 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Heart, Clock, ListMusic, Users, Plus, Play, UserMinus } from 'lucide-react';
+import {
+  Heart,
+  Clock,
+  ListMusic,
+  Users,
+  Plus,
+  Play,
+  UserMinus,
+  Upload,
+} from 'lucide-react';
 import { useUI } from '../context/UIContext';
 import { useAuth } from '../context/AuthContext';
 import { useLibrary } from '../context/LibraryContext';
 import { useAudioPlayer } from '../hooks/useAudioPlayer';
+import {
+  deleteCustomSong,
+  fetchMyUploadedSongs,
+} from '../services/musicService';
+import { getApiErrorMessage } from '../services/api';
 import EmptyState from '../components/ui/EmptyState';
 import MediaCard from '../components/cards/MediaCard';
 import TrackRow from '../components/cards/TrackRow';
 import { SkeletonRow } from '../components/ui/SkeletonCard';
+import AddFullSongModal from '../components/songs/AddFullSongModal';
 
 const LIBRARY_TABS = [
   { id: 'liked', label: 'Liked Songs', icon: Heart },
   { id: 'recent', label: 'Recently Played', icon: Clock },
   { id: 'playlists', label: 'Playlists', icon: ListMusic },
+  { id: 'uploads', label: 'My Full Songs', icon: Upload },
   { id: 'artists', label: 'Followed Artists', icon: Users },
 ];
 
 export default function LibraryPage() {
   const navigate = useNavigate();
-  const { setIsCreatePlaylistOpen } = useUI();
+  const { setIsCreatePlaylistOpen, showToast } = useUI();
   const { isAuthenticated } = useAuth();
   const {
     playlists,
@@ -35,7 +51,43 @@ export default function LibraryPage() {
   const { currentTrack, isPlaying, playTrack, playQueue, addToQueue } = useAudioPlayer();
 
   const [activeTab, setActiveTab] = useState('liked');
-  const currentId = currentTrack?.id || currentTrack?._id;
+  const [uploadedSongs, setUploadedSongs] = useState([]);
+  const [loadingUploads, setLoadingUploads] = useState(false);
+  const [isAddSongOpen, setIsAddSongOpen] = useState(false);
+
+  const loadUploads = useCallback(async () => {
+    if (!isAuthenticated) {
+      setUploadedSongs([]);
+      return;
+    }
+    setLoadingUploads(true);
+    try {
+      const songs = await fetchMyUploadedSongs();
+      setUploadedSongs(songs);
+    } catch (err) {
+      showToast(getApiErrorMessage(err, 'Could not load your uploaded songs.'), 'info');
+    } finally {
+      setLoadingUploads(false);
+    }
+  }, [isAuthenticated, showToast]);
+
+  useEffect(() => {
+    loadUploads();
+  }, [loadUploads]);
+
+  const handleDeleteUpload = async (track) => {
+    try {
+      await deleteCustomSong(track._id || track.id);
+      setUploadedSongs((prev) =>
+        prev.filter((s) => (s.id || s._id) !== (track.id || track._id))
+      );
+      showToast(`Removed "${track.title}"`, 'info');
+    } catch (err) {
+      showToast(getApiErrorMessage(err, 'Could not delete song.'), 'info');
+    }
+  };
+
+  const currentId = currentTrack?.id || currentTrack?.externalId || currentTrack?._id;
 
   return (
     <div className="space-y-6">
@@ -45,20 +97,33 @@ export default function LibraryPage() {
             Your Library
           </h1>
           <p className="text-sm text-zinc-400 mt-1">
-            Liked tracks, listening history, playlists, and followed artists.
+            Liked tracks, listening history, playlists, and full uploaded songs.
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() =>
-            isAuthenticated ? setIsCreatePlaylistOpen(true) : navigate('/auth')
-          }
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-sm font-semibold bg-gradient-to-r from-purple-600 to-green-500 text-white hover:opacity-95 transition"
-        >
-          <Plus className="w-4 h-4" />
-          <span>{isAuthenticated ? 'New Playlist' : 'Sign In to Sync'}</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {isAuthenticated && (
+            <button
+              type="button"
+              onClick={() => setIsAddSongOpen(true)}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-sm font-semibold bg-tune-surface border border-purple-500/40 text-purple-200 hover:bg-purple-600/20 transition"
+            >
+              <Upload className="w-4 h-4" />
+              <span>Add Full Song</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() =>
+              isAuthenticated ? setIsCreatePlaylistOpen(true) : navigate('/auth')
+            }
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-sm font-semibold bg-gradient-to-r from-purple-600 to-green-500 text-white hover:opacity-95 transition"
+          >
+            <Plus className="w-4 h-4" />
+            <span>{isAuthenticated ? 'New Playlist' : 'Sign In to Sync'}</span>
+          </button>
+        </div>
       </div>
 
       {/* Tabs */}
@@ -87,7 +152,7 @@ export default function LibraryPage() {
         <EmptyState
           icon={Heart}
           title="Sign in to access your synced library"
-          description="Your liked songs, playlists, followed artists, and listening history are saved securely in your TuneFlow account."
+          description="Your liked songs, playlists, uploaded full MP3s, and listening history are saved securely in your TuneFlow account."
           actionLabel="Sign In / Register"
           onAction={() => navigate('/auth')}
         />
@@ -203,6 +268,57 @@ export default function LibraryPage() {
               />
             ))}
 
+          {/* My Full Songs / Personal Uploads */}
+          {activeTab === 'uploads' &&
+            (loadingUploads ? (
+              <div className="space-y-2">
+                {Array.from({ length: 3 }).map((_, i) => (
+                  <SkeletonRow key={i} />
+                ))}
+              </div>
+            ) : uploadedSongs.length > 0 ? (
+              <div className="space-y-3">
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => playQueue(uploadedSongs, 0)}
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs sm:text-sm font-semibold bg-green-500 text-black hover:opacity-95 transition"
+                  >
+                    <Play className="w-4 h-4 fill-current" />
+                    <span>Play All ({uploadedSongs.length})</span>
+                  </button>
+                </div>
+                <div className="space-y-1 rounded-2xl bg-tune-surface/60 border border-tune-border p-2">
+                  {uploadedSongs.map((track, idx) => {
+                    const trackId = track.id || track._id;
+                    return (
+                      <TrackRow
+                        key={trackId || idx}
+                        track={track}
+                        index={idx}
+                        isActive={Boolean(currentId && currentId === trackId)}
+                        isPlaying={isPlaying}
+                        isLiked={isTrackLiked(track)}
+                        onPlay={(t) => playTrack(t, uploadedSongs)}
+                        onAddToQueue={addToQueue}
+                        onAddToPlaylist={openAddToPlaylist}
+                        onToggleLike={toggleLike}
+                        onRemoveFromPlaylist={handleDeleteUpload}
+                      />
+                    );
+                  })}
+                </div>
+              </div>
+            ) : (
+              <EmptyState
+                icon={Upload}
+                title="No personal full-length songs added yet"
+                description="Add your own authorized full MP3 URLs or Cloudinary audio uploads to stream complete 3–5 minute songs."
+                actionLabel="Add Full Song"
+                onAction={() => setIsAddSongOpen(true)}
+              />
+            ))}
+
           {/* Followed Artists */}
           {activeTab === 'artists' &&
             (followedArtists.length > 0 ? (
@@ -249,6 +365,15 @@ export default function LibraryPage() {
             ))}
         </>
       )}
+
+      <AddFullSongModal
+        isOpen={isAddSongOpen}
+        onClose={() => setIsAddSongOpen(false)}
+        onCreated={(song) => {
+          setUploadedSongs((prev) => [song, ...prev]);
+          setActiveTab('uploads');
+        }}
+      />
     </div>
   );
 }

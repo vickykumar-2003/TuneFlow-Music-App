@@ -62,7 +62,7 @@ test('POST /api/auth/register rejects empty payload with 400', async () => {
 });
 
 test('Protected endpoints reject unauthenticated requests (401 or 503 if DB offline)', async () => {
-  for (const path of ['/api/auth/me', '/api/playlists', '/api/favourites', '/api/history']) {
+  for (const path of ['/api/auth/me', '/api/playlists', '/api/favourites', '/api/history', '/api/songs/custom']) {
     const res = await fetch(`${baseUrl}${path}`);
     assert.ok(
       res.status === 401 || res.status === 503,

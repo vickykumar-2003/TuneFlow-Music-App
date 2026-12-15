@@ -39,7 +39,7 @@ export default function CreatePlaylistModal() {
       role="dialog"
       aria-modal="true"
       aria-label="Create playlist"
-      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+      className="fixed inset-0 z-[60] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
     >
       <div className="w-full max-w-md rounded-2xl bg-tune-elevated border border-tune-border p-6 shadow-2xl animate-slideUp">
         <div className="flex items-center justify-between mb-5">

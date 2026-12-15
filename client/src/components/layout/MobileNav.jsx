@@ -13,7 +13,7 @@ export default function MobileNav() {
   return (
     <nav
       aria-label="Mobile navigation"
-      className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-tune-surface/95 backdrop-blur-lg border-t border-tune-border pb-safe"
+      className="md:hidden fixed bottom-0 left-0 right-0 h-16 z-50 bg-tune-surface/95 backdrop-blur-lg border-t border-tune-border"
     >
       <div className="grid grid-cols-5 h-16">
         {mobileItems.map(({ to, label, icon: Icon, end }) => (

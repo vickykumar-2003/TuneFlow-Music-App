@@ -93,6 +93,12 @@ const songSchema = new mongoose.Schema(
       trim: true,
       default: null,
     },
+    uploadedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+      index: true,
+    },
   },
   {
     timestamps: true,

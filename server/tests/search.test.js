@@ -101,3 +101,23 @@ test('scoreTrackRelevance ranks exact song and singer matches highest', () => {
 
   assert.ok(scoreTrackRelevance(exact, parsed) > scoreTrackRelevance(partial, parsed));
 });
+
+test('scoreTrackRelevance ranks full-length streams higher than 30s previews when match is equal', () => {
+  const parsed = parseSearchInput({ query: 'Ocean' });
+  const fullTrack = {
+    title: 'Ocean Waves',
+    artist: 'Artist A',
+    album: 'Single',
+    isPlayable: true,
+    streamType: 'full',
+  };
+  const previewTrack = {
+    title: 'Ocean Waves',
+    artist: 'Artist B',
+    album: 'Single',
+    isPlayable: true,
+    streamType: 'preview',
+  };
+
+  assert.ok(scoreTrackRelevance(fullTrack, parsed) > scoreTrackRelevance(previewTrack, parsed));
+});

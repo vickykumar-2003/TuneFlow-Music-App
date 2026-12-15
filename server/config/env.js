@@ -40,6 +40,8 @@ export const env = {
   jwtSecret: cleanEnvValue(process.env.JWT_SECRET),
   jwtExpiresIn: cleanEnvValue(process.env.JWT_EXPIRES_IN) || '7d',
   jamendoClientId: cleanEnvValue(process.env.JAMENDO_CLIENT_ID),
+  cloudinaryCloudName: cleanEnvValue(process.env.CLOUDINARY_CLOUD_NAME),
+  cloudinaryUploadPreset: cleanEnvValue(process.env.CLOUDINARY_UPLOAD_PRESET),
   allowedOrigins: parseAllowedOrigins(),
 };
 

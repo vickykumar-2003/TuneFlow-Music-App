@@ -72,7 +72,13 @@ export async function verifyAudioUrl(audioUrl, timeoutMs = 4500) {
       validateStatus: (status) => status >= 200 && status < 400,
     });
     const contentType = String(headRes.headers['content-type'] || '').toLowerCase();
-    if (contentType && !contentType.includes('audio') && !contentType.includes('octet-stream')) {
+    if (
+      contentType &&
+      !contentType.includes('audio') &&
+      !contentType.includes('octet-stream') &&
+      !contentType.includes('video/mp4') &&
+      !contentType.includes('video/webm')
+    ) {
       return { ok: false, reason: `Unexpected content-type: ${contentType}` };
     }
     return { ok: true, status: headRes.status, contentType };

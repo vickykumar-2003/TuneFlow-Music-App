@@ -10,7 +10,7 @@ export default function Toast({ toast, onDismiss }) {
     <div
       role="status"
       aria-live="polite"
-      className="fixed z-50 bottom-[calc(9rem+env(safe-area-inset-bottom,0px))] md:bottom-24 left-1/2 -translate-x-1/2 w-[calc(100%-2rem)] max-w-sm animate-slideUp"
+      className="fixed z-[70] bottom-36 md:bottom-24 left-1/2 -translate-x-1/2 w-[calc(100%-2rem)] max-w-sm animate-slideUp"
     >
       <div className="flex items-center gap-3 rounded-xl bg-tune-elevated/95 backdrop-blur-md border border-tune-border px-4 py-3 shadow-2xl shadow-black/60">
         <Icon

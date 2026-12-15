@@ -34,12 +34,13 @@ export async function fetchDiscoverySection({
   genre = '',
   category = '',
   language = '',
+  fullOnly = false,
   page = 1,
   limit = 10,
 } = {}) {
   try {
     const { data } = await api.get('/songs', {
-      params: { section, genre, category, language, page, limit },
+      params: { section, genre, category, language, fullOnly, page, limit },
     });
     return {
       tracks: Array.isArray(data?.tracks) ? data.tracks : [],
@@ -62,12 +63,13 @@ export async function searchCatalog({
   genre = '',
   category = '',
   language = '',
+  fullOnly = false,
   page = 1,
   limit = 16,
 } = {}) {
   try {
     const { data } = await api.get('/songs/search', {
-      params: { q, genre, category, language, page, limit },
+      params: { q, genre, category, language, fullOnly, page, limit },
     });
     return {
       tracks: Array.isArray(data?.tracks) ? data.tracks : [],
@@ -107,4 +109,45 @@ export async function fetchProviderStatuses() {
   } catch {
     return [];
   }
+}
+
+export async function fetchUploadConfig() {
+  try {
+    const { data } = await api.get('/songs/custom/config');
+    return data || { cloudinaryConfigured: false };
+  } catch {
+    return { cloudinaryConfigured: false };
+  }
+}
+
+export async function fetchMyUploadedSongs() {
+  const { data } = await api.get('/songs/custom');
+  return Array.isArray(data?.songs) ? data.songs : [];
+}
+
+export async function createCustomSong(payload) {
+  const { data } = await api.post('/songs/custom', payload);
+  return data.song;
+}
+
+export async function deleteCustomSong(id) {
+  await api.delete(`/songs/custom/${encodeURIComponent(id)}`);
+}
+
+export async function uploadAudioToCloudinary(file, cloudName, uploadPreset) {
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('upload_preset', uploadPreset);
+  const res = await fetch(
+    `https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/video/upload`,
+    { method: 'POST', body: formData }
+  );
+  if (!res.ok) {
+    throw new Error('Cloudinary upload failed. Check your cloud name and unsigned upload preset.');
+  }
+  const data = await res.json();
+  return {
+    audioUrl: data.secure_url,
+    duration: Number.isFinite(Number(data.duration)) ? Math.round(Number(data.duration)) : 0,
+  };
 }

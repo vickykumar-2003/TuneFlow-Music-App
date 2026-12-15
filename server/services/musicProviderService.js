@@ -13,10 +13,10 @@ import { isDbConnected } from '../config/db.js';
 import Song from '../models/Song.js';
 
 const providers = [
-  itunesProvider,
   audiusProvider,
   jamendoProvider,
   internetArchiveProvider,
+  itunesProvider,
   musicBrainzProvider,
 ];
 
@@ -156,13 +156,18 @@ export function scoreTrackRelevance(track, parsed) {
     score += 30;
   }
 
-  if (track.streamType === 'full') score += 14;
-  else if (track.streamType === 'preview') score += 12;
+  if (track.streamType === 'full') score += 45;
+  else if (track.streamType === 'preview') score += 10;
 
+  if (track.source === 'Personal Upload') score += 15;
   if (track.coverImage) score += 4;
   if (track.releaseYear) score += 3;
 
   return score;
+}
+
+export function invalidateCatalogCache() {
+  cache.clear();
 }
 
 // Short-lived in-memory cache (3 minutes) to reduce latency on mobile connections
@@ -209,25 +214,34 @@ export async function discoverSongs({
   genre = '',
   category = '',
   language = '',
+  fullOnly = false,
   page = 1,
   limit = 12,
 } = {}) {
-  const cacheKey = `discover:${section}:${genre}:${category}:${language}:${page}:${limit}`;
+  const onlyFull = fullOnly === true || fullOnly === 'true';
+  const cacheKey = `discover:v2:${section}:${genre}:${category}:${language}:${onlyFull}:${page}:${limit}`;
   const cached = getCached(cacheKey);
   if (cached) return cached;
 
   const active = providers.filter(
     (p) => p.isConfigured() && p.id !== 'musicbrainz'
   );
-  const perProviderLimit = Math.max(4, Math.ceil(limit / Math.max(active.length, 1)) + 2);
+  const perProviderLimit = Math.max(5, Math.ceil(limit / Math.max(active.length - 1, 1)) + 2);
 
-  const settled = await Promise.allSettled(
-    active.map((p) =>
+  const [dbTracks, ...settled] = await Promise.all([
+    page === 1
+      ? searchDatabaseSongs(
+          parseSearchInput({ query: '', category, genre, language }),
+          6,
+          true
+        )
+      : Promise.resolve([]),
+    ...active.map((p) =>
       p.getDiscovery({ section, genre, category, language, page, limit: perProviderLimit })
-    )
-  );
+    ),
+  ]);
 
-  const tracks = [];
+  const tracks = [...dbTracks];
   const errors = [];
 
   settled.forEach((res, idx) => {
@@ -241,8 +255,17 @@ export async function discoverSongs({
     }
   });
 
+  let sorted = dedupeTracks(tracks).sort((a, b) => {
+    const rank = (t) => (t.streamType === 'full' ? 2 : t.streamType === 'preview' ? 1 : 0);
+    return rank(b) - rank(a);
+  });
+
+  if (onlyFull) {
+    sorted = sorted.filter((t) => t.streamType === 'full' && t.isPlayable);
+  }
+
   const payload = {
-    tracks: dedupeTracks(tracks).slice(0, limit),
+    tracks: sorted.slice(0, limit),
     providers: getProviderStatuses(),
     warnings: errors,
   };
@@ -254,31 +277,51 @@ export async function discoverSongs({
   return payload;
 }
 
-async function searchDatabaseSongs(parsed, limit = 10) {
+async function searchDatabaseSongs(parsed, limit = 10, includeRecentUploads = false) {
+  if (!isDbConnected()) return [];
   if (
-    !isDbConnected() ||
-    (!parsed.cleanQuery && !parsed.language && !parsed.year && !parsed.yearRange)
+    !includeRecentUploads &&
+    !parsed.cleanQuery &&
+    !parsed.language &&
+    !parsed.category &&
+    !parsed.year &&
+    !parsed.yearRange
   ) {
     return [];
   }
 
   try {
     const filter = {};
+    const orClauses = [];
+
     if (parsed.cleanQuery) {
       const escaped = parsed.cleanQuery.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const regex = new RegExp(escaped, 'i');
-      filter.$or = [
+      orClauses.push(
         { title: regex },
         { artist: regex },
         { album: regex },
         { genre: regex },
-        { language: regex },
-      ];
+        { language: regex }
+      );
     }
+
     if (parsed.language) {
       const escapedLang = parsed.language.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      filter.language = new RegExp(escapedLang, 'i');
+      const langRegex = new RegExp(escapedLang, 'i');
+      orClauses.push({ language: langRegex }, { genre: langRegex });
+    } else if (parsed.category) {
+      const escapedCat = parsed.category.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const catRegex = new RegExp(escapedCat, 'i');
+      orClauses.push({ genre: catRegex }, { title: catRegex }, { language: catRegex });
     }
+
+    if (orClauses.length > 0) {
+      filter.$or = orClauses;
+    } else if (includeRecentUploads) {
+      filter.source = 'Personal Upload';
+    }
+
     if (parsed.year) {
       filter.releaseYear = parsed.year;
     } else if (parsed.yearRange) {
@@ -288,7 +331,9 @@ async function searchDatabaseSongs(parsed, limit = 10) {
       };
     }
 
-    const docs = await Song.find(filter).limit(limit);
+    const docs = await Song.find(filter)
+      .sort({ uploadedBy: -1, createdAt: -1 })
+      .limit(limit);
     return docs.map((d) => d.toJSON());
   } catch {
     return [];
@@ -300,14 +345,16 @@ export async function searchSongs({
   genre = '',
   category = '',
   language = '',
+  fullOnly = false,
   page = 1,
   limit = 16,
 } = {}) {
+  const onlyFull = fullOnly === true || fullOnly === 'true';
   const safePage = Math.max(Number(page) || 1, 1);
   const safeLimit = Math.min(Math.max(Number(limit) || 16, 1), 30);
   const parsed = parseSearchInput({ query, category, genre, language });
 
-  const cacheKey = `search:v2:${parsed.rawQuery.toLowerCase()}:${parsed.category || ''}:${parsed.language || ''}:${safePage}:${safeLimit}`;
+  const cacheKey = `search:v3:${parsed.rawQuery.toLowerCase()}:${parsed.category || ''}:${parsed.language || ''}:${onlyFull}:${safePage}:${safeLimit}`;
   const cached = getCached(cacheKey);
   if (cached) return cached;
 
@@ -345,7 +392,7 @@ export async function searchSongs({
   });
 
   // Query MusicBrainz fallback when primary results are sparse or year/decade metadata lookup helps
-  if (combined.length < safePage * safeLimit || parsed.year || parsed.yearRange) {
+  if (!onlyFull && (combined.length < safePage * safeLimit || parsed.year || parsed.yearRange)) {
     try {
       const mbTracks = await musicBrainzProvider.search({
         query,
@@ -367,6 +414,10 @@ export async function searchSongs({
   // Enforce strict year/decade filter if requested
   if (parsed.year || parsed.yearRange) {
     combined = combined.filter((track) => matchesYearFilter(track, parsed));
+  }
+
+  if (onlyFull) {
+    combined = combined.filter((track) => track.streamType === 'full' && track.isPlayable);
   }
 
   // Deduplicate and rank by relevance
