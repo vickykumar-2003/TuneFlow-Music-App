@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { GENRES, LANGUAGES } from '../utils/genres';
 import EmptyState from '../components/ui/EmptyState';
+import AnimatedCarouselRow from '../components/ui/AnimatedCarouselRow';
 import { SkeletonCard, SkeletonRow } from '../components/ui/SkeletonCard';
 import TrackRow from '../components/cards/TrackRow';
 import MediaCard from '../components/cards/MediaCard';
@@ -569,16 +570,19 @@ export default function SearchPage() {
           <section>
             <h2 className="text-base font-bold text-white mb-3">Singers &amp; Artists</h2>
             {loading && page === 1 ? (
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-                {Array.from({ length: 4 }).map((_, idx) => (
-                  <SkeletonCard key={idx} round />
+              <div className="flex items-stretch gap-3.5 sm:gap-4 overflow-x-auto no-scrollbar py-1">
+                {Array.from({ length: 5 }).map((_, idx) => (
+                  <div key={idx} className="shrink-0 w-[152px] sm:w-[176px] md:w-[188px]">
+                    <SkeletonCard round />
+                  </div>
                 ))}
               </div>
             ) : matchedArtists.length > 0 ? (
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
-                {matchedArtists.map((track) => (
+              <AnimatedCarouselRow
+                items={matchedArtists}
+                getKey={(track, idx) => `${track.artist}-${idx}`}
+                renderItem={(track) => (
                   <MediaCard
-                    key={track.artist}
                     title={track.artist}
                     subtitle={track.source}
                     image={track.coverImage}
@@ -586,8 +590,8 @@ export default function SearchPage() {
                     onClick={() => playTrack(track, results)}
                     onPlay={() => playTrack(track, results)}
                   />
-                ))}
-              </div>
+                )}
+              />
             ) : (
               <EmptyState
                 icon={SearchIcon}
@@ -603,10 +607,11 @@ export default function SearchPage() {
           <section>
             <h2 className="text-base font-bold text-white mb-3">Albums</h2>
             {matchedAlbums.length > 0 ? (
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
-                {matchedAlbums.map((track) => (
+              <AnimatedCarouselRow
+                items={matchedAlbums}
+                getKey={(track, idx) => `${track.album}-${track.artist}-${idx}`}
+                renderItem={(track) => (
                   <MediaCard
-                    key={`${track.album}-${track.artist}`}
                     title={track.album}
                     subtitle={`${track.artist}${track.releaseYear ? ` · ${track.releaseYear}` : ''}`}
                     image={track.coverImage}
@@ -614,8 +619,8 @@ export default function SearchPage() {
                     onClick={() => playTrack(track, results)}
                     onPlay={() => playTrack(track, results)}
                   />
-                ))}
-              </div>
+                )}
+              />
             ) : (
               <EmptyState
                 icon={SearchIcon}
@@ -665,12 +670,13 @@ export default function SearchPage() {
           <section>
             <h2 className="text-base font-bold text-white mb-3">Your Playlists</h2>
             {filteredPlaylists.length > 0 ? (
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
-                {filteredPlaylists.map((pl) => {
+              <AnimatedCarouselRow
+                items={filteredPlaylists}
+                getKey={(pl) => pl.id || pl._id}
+                renderItem={(pl) => {
                   const plId = pl.id || pl._id;
                   return (
                     <MediaCard
-                      key={plId}
                       title={pl.name}
                       subtitle={`${(pl.songs || []).length} tracks`}
                       image={pl.coverImage}
@@ -678,8 +684,8 @@ export default function SearchPage() {
                       onClick={() => navigate(`/playlists/${plId}`)}
                     />
                   );
-                })}
-              </div>
+                }}
+              />
             ) : (
               <EmptyState
                 icon={SearchIcon}

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { AnimatePresence, motion } from 'framer-motion';
 import { Eye, EyeOff, Loader2, Radio, Server } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useUI } from '../context/UIContext';
@@ -67,15 +68,29 @@ export default function AuthPage() {
   };
 
   return (
-    <div className="max-w-md mx-auto py-4 sm:py-8">
+    <motion.div
+      initial={{ opacity: 0, y: 16 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.28, ease: 'easeOut' }}
+      className="max-w-md mx-auto py-4 sm:py-8"
+    >
       <div className="rounded-3xl bg-tune-surface border border-tune-border p-6 sm:p-8 shadow-2xl space-y-6">
         <div className="text-center space-y-2">
           <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-purple-600 to-green-500 flex items-center justify-center mx-auto shadow-lg shadow-purple-900/30">
             <Radio className="w-6 h-6 text-white" />
           </div>
-          <h1 className="text-2xl font-extrabold text-white">
-            {mode === 'login' ? 'Sign in to TuneFlow' : 'Create your TuneFlow account'}
-          </h1>
+          <AnimatePresence mode="wait">
+            <motion.h1
+              key={mode}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.18 }}
+              className="text-2xl font-extrabold text-white"
+            >
+              {mode === 'login' ? 'Sign in to TuneFlow' : 'Create your TuneFlow account'}
+            </motion.h1>
+          </AnimatePresence>
           <p className="text-xs sm:text-sm text-zinc-400">
             {location.state?.from
               ? 'Sign in to access your profile, playlists, and favourites.'
@@ -83,57 +98,64 @@ export default function AuthPage() {
           </p>
         </div>
 
-        {/* Mode switch */}
+        {/* Mode switch with animated pill */}
         <div className="grid grid-cols-2 p-1 rounded-xl bg-tune-bg border border-tune-border">
-          <button
-            type="button"
-            disabled={submitting}
-            onClick={() => {
-              setMode('login');
-              setError('');
-            }}
-            className={`py-2 rounded-lg text-sm font-semibold transition ${
-              mode === 'login'
-                ? 'bg-tune-elevated text-white'
-                : 'text-zinc-400 hover:text-zinc-200'
-            }`}
-          >
-            Sign In
-          </button>
-          <button
-            type="button"
-            disabled={submitting}
-            onClick={() => {
-              setMode('register');
-              setError('');
-            }}
-            className={`py-2 rounded-lg text-sm font-semibold transition ${
-              mode === 'register'
-                ? 'bg-tune-elevated text-white'
-                : 'text-zinc-400 hover:text-zinc-200'
-            }`}
-          >
-            Register
-          </button>
+          {['login', 'register'].map((tabMode) => {
+            const isActive = mode === tabMode;
+            return (
+              <button
+                key={tabMode}
+                type="button"
+                disabled={submitting}
+                onClick={() => {
+                  setMode(tabMode);
+                  setError('');
+                }}
+                className={`relative py-2 rounded-lg text-sm font-semibold transition-colors ${
+                  isActive ? 'text-white' : 'text-zinc-400 hover:text-zinc-200'
+                }`}
+              >
+                {isActive && (
+                  <motion.span
+                    layoutId="auth-mode-pill"
+                    transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+                    className="absolute inset-0 rounded-lg bg-tune-elevated shadow-sm"
+                  />
+                )}
+                <span className="relative z-10">
+                  {tabMode === 'login' ? 'Sign In' : 'Register'}
+                </span>
+              </button>
+            );
+          })}
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          {mode === 'register' && (
-            <div>
-              <label htmlFor="auth-name" className="block text-xs font-medium text-zinc-300 mb-1.5">
-                Full name
-              </label>
-              <input
-                id="auth-name"
-                type="text"
-                autoComplete="name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Alex Rivera"
-                className="w-full h-11 px-3.5 rounded-xl bg-tune-bg border border-tune-border text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-purple-500"
-              />
-            </div>
-          )}
+          <AnimatePresence initial={false}>
+            {mode === 'register' && (
+              <motion.div
+                key="register-name-field"
+                initial={{ opacity: 0, height: 0, y: -6 }}
+                animate={{ opacity: 1, height: 'auto', y: 0 }}
+                exit={{ opacity: 0, height: 0, y: -6 }}
+                transition={{ duration: 0.22 }}
+                className="overflow-hidden"
+              >
+                <label htmlFor="auth-name" className="block text-xs font-medium text-zinc-300 mb-1.5">
+                  Full name
+                </label>
+                <input
+                  id="auth-name"
+                  type="text"
+                  autoComplete="name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Alex Rivera"
+                  className="w-full h-11 px-3.5 rounded-xl bg-tune-bg border border-tune-border text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-purple-500"
+                />
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           <div>
             <label htmlFor="auth-email" className="block text-xs font-medium text-zinc-300 mb-1.5">
@@ -225,7 +247,7 @@ export default function AuthPage() {
                 type="url"
                 value={apiUrlInput}
                 onChange={(e) => setApiUrlInput(e.target.value)}
-                placeholder="http://10.222.243.105:5000/api"
+                placeholder="https://tuneflow-music-app.onrender.com"
                 className="w-full h-10 px-3 rounded-xl bg-tune-bg border border-tune-border text-xs text-white focus:outline-none focus:border-purple-500"
               />
               <div className="flex items-center justify-end gap-2">
@@ -256,6 +278,6 @@ export default function AuthPage() {
           )}
         </div>
       </div>
-    </div>
+    </motion.div>
   );
 }

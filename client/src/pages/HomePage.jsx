@@ -17,6 +17,7 @@ import { getTimeGreeting } from '../utils/formatTime';
 import { GENRES } from '../utils/genres';
 import SectionHeader from '../components/ui/SectionHeader';
 import EmptyState from '../components/ui/EmptyState';
+import AnimatedCarouselRow from '../components/ui/AnimatedCarouselRow';
 import MediaCard from '../components/cards/MediaCard';
 import TrackRow from '../components/cards/TrackRow';
 import { SkeletonCard, SkeletonRow } from '../components/ui/SkeletonCard';
@@ -122,16 +123,19 @@ export default function HomePage() {
     <section>
       <SectionHeader title={title} subtitle={subtitle} actionTo={actionTo} />
       {loading ? (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+        <div className="flex items-stretch gap-3.5 sm:gap-4 overflow-x-auto no-scrollbar py-1">
           {Array.from({ length: 6 }).map((_, i) => (
-            <SkeletonCard key={i} />
+            <div key={i} className="shrink-0 w-[152px] sm:w-[176px] md:w-[188px]">
+              <SkeletonCard />
+            </div>
           ))}
         </div>
       ) : tracks.length > 0 ? (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
-          {tracks.map((track) => (
+        <AnimatedCarouselRow
+          items={tracks}
+          getKey={(track) => track.id}
+          renderItem={(track) => (
             <MediaCard
-              key={track.id}
               title={track.title}
               subtitle={`${track.artist} · ${track.source}`}
               image={track.coverImage}
@@ -139,8 +143,8 @@ export default function HomePage() {
               onClick={() => playTrack(track, tracks)}
               onPlay={() => playTrack(track, tracks)}
             />
-          ))}
-        </div>
+          )}
+        />
       ) : (
         <EmptyState
           icon={emptyIcon}
@@ -259,10 +263,11 @@ export default function HomePage() {
           actionLabel="View Library"
         />
         {recentlyPlayed.length > 0 ? (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
-            {recentlyPlayed.slice(0, 6).map((track) => (
+          <AnimatedCarouselRow
+            items={recentlyPlayed.slice(0, 10)}
+            getKey={(track, idx) => track.id || track._id || idx}
+            renderItem={(track) => (
               <MediaCard
-                key={track.id || track._id}
                 title={track.title}
                 subtitle={track.artist}
                 image={track.coverImage}
@@ -270,8 +275,8 @@ export default function HomePage() {
                 onClick={() => playTrack(track, recentlyPlayed)}
                 onPlay={() => playTrack(track, recentlyPlayed)}
               />
-            ))}
-          </div>
+            )}
+          />
         ) : (
           <EmptyState
             icon={Clock}
@@ -411,12 +416,13 @@ export default function HomePage() {
         </div>
 
         {playlists.length > 0 ? (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-            {playlists.map((pl) => {
+          <AnimatedCarouselRow
+            items={playlists}
+            getKey={(pl) => pl.id || pl._id}
+            renderItem={(pl) => {
               const plId = pl.id || pl._id;
               return (
                 <MediaCard
-                  key={plId}
                   title={pl.name}
                   subtitle={`${(pl.songs || []).length} tracks`}
                   image={pl.coverImage}
@@ -424,8 +430,8 @@ export default function HomePage() {
                   onClick={() => navigate(`/playlists/${plId}`)}
                 />
               );
-            })}
-          </div>
+            }}
+          />
         ) : (
           <EmptyState
             icon={ListMusic}
